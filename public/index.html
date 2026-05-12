@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SecureVault — Secure Notes App</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<style>
+  :root {
+    /* Warm neutral base */
+    --bg:       #f5f2ee;
+    --bg2:      #ede9e3;
+    --bg3:      #e4dfd7;
+    --card:     #faf8f5;
+    --card2:    #ffffff;
+
+    /* Borders */
+    --border:   #d6cfc5;
+    --border2:  #c4bdb1;
+
+    /* Blues & teals — rich, not cold */
+    --teal:     #1a7a72;
+    --teal-mid: #2a9d8f;
+    --teal-lt:  #3dbdad;
+    --blue:     #1e5f8c;
+    --blue-lt:  #2b7ab5;
+
+    /* Semantic */
+    --success:  #2a7d4f;
+    --danger:   #c0392b;
+    --warning:  #b36a10;
+
+    /* Text */
+    --text:     #2c2824;
+    --text2:    #6b6057;
+    --text3:    #a09488;
+
+    /* Fonts */
+    --font:     'DM Sans', sans-serif;
+    --serif:    'Lora', serif;
+    --mono:     'JetBrains Mono', monospace;
+
+    --radius:   14px;
+    --shadow:   0 2px 12px rgba(44,40,36,0.08), 0 1px 3px rgba(44,40,36,0.05);
+    --shadow-md:0 8px 32px rgba(44,40,36,0.12), 0 2px 8px rgba(44,40,36,0.06);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle warm linen texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.6;
+  }
+
+  /* ── TOAST ── */
+  #security-toast {
+    position: fixed; top: 24px; right: 24px; z-index: 9999;
+    max-width: 360px; min-width: 280px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--teal);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: none;
+    box-shadow: var(--shadow-md);
+    animation: toastIn 0.3s cubic-bezier(.22,.68,0,1.2);
+  }
+  #security-toast.show { display: flex; align-items: flex-start; gap: 12px; }
+  #security-toast .toast-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; color: var(--teal); }
+  #security-toast .toast-body .toast-title { font-weight: 600; font-size: 13.5px; margin-bottom: 3px; color: var(--text); }
+  #security-toast .toast-body .toast-msg { font-size: 12.5px; color: var(--text2); line-height: 1.55; }
+  #security-toast.type-success { border-left-color: var(--success); }
+  #security-toast.type-success .toast-icon { color: var(--success); }
+  #security-toast.type-danger { border-left-color: var(--danger); }
+  #security-toast.type-danger .toast-icon { color: var(--danger); }
+  #security-toast.type-warning { border-left-color: var(--warning); }
+  #security-toast.type-warning .toast-icon { color: var(--warning); }
+  #security-toast.type-info { border-left-color: var(--blue); }
+  #security-toast.type-info .toast-icon { color: var(--blue); }
+  .toast-close {
+    margin-left: auto; background: none; border: none;
+    color: var(--text3); cursor: pointer; font-size: 14px;
+    padding: 0 2px; flex-shrink: 0; transition: color 0.15s;
+  }
+  .toast-close:hover { color: var(--text); }
+
+  @keyframes toastIn {
+    from { transform: translateX(30px) scale(0.96); opacity: 0; }
+    to   { transform: translateX(0)    scale(1);    opacity: 1; }
+  }
+
+  /* ── PAGES ── */
+  .page { display: none; position: relative; z-index: 1; }
+  .page.active { display: block; }
+
+  /* ══════════════════════════════════════════
+     AUTH PAGE
+  ══════════════════════════════════════════ */
+  #auth-page {
+    min-height: 100vh;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 48px 20px;
+  }
+
+  .auth-container {
+    width: 100%; max-width: 460px;
+  }
+
+  /* Logo / branding above card */
+  .auth-logo {
+    text-align: center; margin-bottom: 36px;
+  }
+  .auth-logo .logo-icon {
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, var(--teal-mid), var(--blue));
+    border-radius: 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 26px; margin-bottom: 16px;
+    box-shadow: 0 8px 28px rgba(26,122,114,0.35);
+  }
+  .auth-logo h1 {
+    font-family: var(--serif);
+    font-size: 28px; font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  .auth-logo p {
+    color: var(--text2); font-size: 14px; line-height: 1.6;
+  }
+
+  /* Card wrapper */
+  .auth-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    position: relative; overflow: hidden;
+    box-shadow: var(--shadow-md);
+  }
+  .auth-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--teal-mid), var(--blue));
+  }
+
+  /* Tab switcher */
+  .tab-switcher {
+    display: flex;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px; gap: 3px;
+    margin-bottom: 24px; margin-top: 0;
+  }
+  .tab-btn {
+    flex: 1; padding: 9px 12px;
+    border: none; border-radius: 7px;
+    background: transparent; color: var(--text2);
+    font-family: var(--font); font-size: 13.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.18s;
+  }
+  .tab-btn.active {
+    background: var(--card2); color: var(--text);
+    box-shadow: 0 1px 4px rgba(44,40,36,0.1);
+  }
+
+  /* Form elements */
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    display: block; font-size: 12px; font-weight: 500;
+    color: var(--text2); margin-bottom: 6px;
+    letter-spacing: 0.4px; text-transform: uppercase;
+  }
+  .form-input-wrap { position: relative; }
+  .form-input-wrap > i {
+    position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+    color: var(--text3); font-size: 13px; pointer-events: none;
+  }
+  .form-input {
+    width: 100%; padding: 11px 13px 11px 38px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text);
+    font-family: var(--font); font-size: 14px;
+    transition: border-color 0.18s, box-shadow 0.18s;
+    outline: none;
+  }
+  .form-input::placeholder { color: var(--text3); }
+  .form-input:focus {
+    border-color: var(--teal-mid);
+    box-shadow: 0 0 0 3px rgba(42,157,143,0.13);
+  }
+  .form-input.error { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(192,57,43,0.1); }
+  .form-input.valid { border-color: var(--success); }
+
+  /* Password strength */
+  .pwd-strength { margin-top: 8px; }
+  .pwd-strength-bars { display: flex; gap: 4px; margin-bottom: 5px; }
+  .pwd-bar { flex: 1; height: 3px; border-radius: 2px; background: var(--border); transition: background 0.3s; }
+  .pwd-bar.active-weak   { background: var(--danger); }
+  .pwd-bar.active-fair   { background: var(--warning); }
+  .pwd-bar.active-good   { background: var(--blue-lt); }
+  .pwd-bar.active-strong { background: var(--success); }
+  .pwd-strength-label { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+  .pwd-toggle {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; color: var(--text3);
+    cursor: pointer; font-size: 13px; padding: 4px;
+    transition: color 0.15s;
+  }
+  .pwd-toggle:hover { color: var(--text2); }
+
+  .submit-btn {
+    width: 100%; padding: 13px;
+    background: linear-gradient(135deg, var(--teal-mid), var(--blue));
+    border: none; border-radius: 10px;
+    color: #fff; font-family: var(--font);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; margin-top: 6px;
+    transition: opacity 0.18s, transform 0.12s, box-shadow 0.18s;
+    letter-spacing: 0.2px;
+    box-shadow: 0 4px 16px rgba(26,122,114,0.3);
+  }
+  .submit-btn:hover { opacity: 0.93; box-shadow: 0 6px 20px rgba(26,122,114,0.4); }
+  .submit-btn:active { transform: scale(0.99); }
+  .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+  /* ══════════════════════════════════════════
+     APP PAGE
+  ══════════════════════════════════════════ */
+  #app-page { min-height: 100vh; }
+  .app-layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 248px; flex-shrink: 0;
+    background: var(--card2);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 0;
+    position: sticky; top: 0; height: 100vh;
+    box-shadow: 2px 0 12px rgba(44,40,36,0.04);
+  }
+  .sidebar-logo {
+    padding: 22px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo-inner {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sidebar-logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--teal-mid), var(--blue));
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: #fff; flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(26,122,114,0.3);
+  }
+  .sidebar-logo-text {
+    font-family: var(--serif);
+    font-size: 16px; font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .sidebar-user {
+    padding: 16px 14px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .user-badge {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--teal-mid), var(--blue));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px; color: #fff; flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+  .user-info { min-width: 0; }
+  .user-name {
+    font-size: 13px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--text);
+  }
+  .user-role {
+    font-size: 10.5px; color: var(--teal);
+    font-family: var(--mono); margin-top: 1px;
+  }
+
+  .sidebar-nav { padding: 12px 10px; flex: 1; }
+  .nav-section-label {
+    font-size: 10px; font-weight: 600; color: var(--text3);
+    letter-spacing: 1px; text-transform: uppercase;
+    padding: 4px 10px 8px; display: block;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--text2); font-size: 13.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+    margin-bottom: 2px; border: none; background: none;
+    width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--bg2); color: var(--text); }
+  .nav-item.active {
+    background: linear-gradient(90deg, rgba(42,157,143,0.1), rgba(30,95,140,0.06));
+    color: var(--teal);
+    border-left: 2px solid var(--teal);
+    padding-left: 8px;
+  }
+  .nav-item i { font-size: 14px; width: 18px; text-align: center; }
+
+  .sidebar-footer {
+    padding: 12px 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Main content */
+  .main-content {
+    flex: 1; padding: 36px 40px; overflow-y: auto;
+    background: var(--bg);
+  }
+
+  .page-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-header h2 {
+    font-family: var(--serif);
+    font-size: 22px; font-weight: 500; color: var(--text);
+  }
+  .page-header p { color: var(--text2); font-size: 13px; margin-top: 4px; }
+
+  /* Buttons */
+  .btn {
+    padding: 9px 18px; border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--text2); font-family: var(--font);
+    font-size: 13.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { border-color: var(--border2); color: var(--text); background: var(--bg2); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--teal-mid), var(--blue));
+    border-color: transparent; color: #fff;
+    box-shadow: 0 3px 12px rgba(26,122,114,0.25);
+  }
+  .btn-primary:hover { opacity: 0.9; color: #fff; background: linear-gradient(135deg, var(--teal-mid), var(--blue)); box-shadow: 0 5px 16px rgba(26,122,114,0.35); }
+  .btn-danger { border-color: rgba(192,57,43,0.25); color: var(--danger); background: transparent; }
+  .btn-danger:hover { background: rgba(192,57,43,0.07); border-color: var(--danger); }
+
+  /* ── Notes Grid ── */
+  .notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+    gap: 16px;
+  }
+  .note-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: all 0.18s;
+    position: relative; overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .note-card:hover {
+    border-color: var(--teal-mid);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+  .note-card::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--teal-mid), var(--blue-lt));
+    opacity: 0; transition: opacity 0.18s;
+  }
+  .note-card:hover::after { opacity: 1; }
+
+  .note-title {
+    font-size: 14.5px; font-weight: 600; margin-bottom: 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--text);
+    font-family: var(--serif);
+  }
+  .note-content {
+    font-size: 13px; color: var(--text2); line-height: 1.65;
+    display: -webkit-box; -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .note-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 14px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .note-date { font-size: 10.5px; color: var(--text3); font-family: var(--mono); }
+  .note-actions { display: flex; gap: 4px; }
+  .note-btn {
+    background: none; border: 1px solid transparent;
+    color: var(--text3); cursor: pointer;
+    padding: 4px 9px; border-radius: 6px; font-size: 12px;
+    transition: all 0.15s;
+  }
+  .note-btn:hover.edit   { color: var(--teal); background: rgba(42,157,143,0.08); border-color: rgba(42,157,143,0.2); }
+  .note-btn:hover.delete { color: var(--danger); background: rgba(192,57,43,0.07); border-color: rgba(192,57,43,0.2); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 72px 20px; color: var(--text2);
+  }
+  .empty-state i { font-size: 40px; color: var(--border2); margin-bottom: 16px; }
+  .empty-state h3 { font-family: var(--serif); font-size: 17px; margin-bottom: 6px; color: var(--text); }
+  .empty-state p { font-size: 13.5px; color: var(--text2); }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(44,40,36,0.45);
+    backdrop-filter: blur(6px);
+    z-index: 1000; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 18px; padding: 32px;
+    width: 100%; max-width: 480px;
+    animation: modalIn 0.28s cubic-bezier(.22,.68,0,1.15);
+    box-shadow: var(--shadow-md);
+  }
+  @keyframes modalIn {
+    from { transform: scale(0.94) translateY(-12px); opacity: 0; }
+    to   { transform: scale(1)    translateY(0);     opacity: 1; }
+  }
+  .modal h3 {
+    font-family: var(--serif); font-size: 18px; font-weight: 500;
+    margin-bottom: 22px; color: var(--text);
+  }
+  .modal .form-input { background: var(--bg); }
+  textarea.form-input {
+    padding-left: 13px; resize: vertical; min-height: 120px;
+    font-family: var(--font); line-height: 1.65;
+  }
+  .modal-actions {
+    display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end;
+  }
+
+  /* ── Security Panel ── */
+  .security-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+    gap: 14px; margin-bottom: 28px;
+  }
+  .security-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.18s;
+  }
+  .security-card:hover { box-shadow: var(--shadow-md); }
+  .sec-card-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 11px;
+  }
+  .sec-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .sec-icon.green  { background: rgba(42,125,79,0.1);   color: var(--success); }
+  .sec-icon.blue   { background: rgba(30,95,140,0.1);   color: var(--blue); }
+  .sec-icon.teal   { background: rgba(42,157,143,0.1);  color: var(--teal-mid); }
+  .sec-icon.orange { background: rgba(179,106,16,0.1);  color: var(--warning); }
+  .sec-card-title  { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .sec-card-desc   { font-size: 12.5px; color: var(--text2); line-height: 1.65; }
+  .sec-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 10.5px; font-weight: 600; margin-top: 10px;
+    font-family: var(--mono); letter-spacing: 0.3px;
+  }
+  .sec-badge.active {
+    background: rgba(42,125,79,0.09);
+    color: var(--success);
+    border: 1px solid rgba(42,125,79,0.22);
+  }
+
+  /* Loading spinner */
+  .loading {
+    display: inline-block; width: 15px; height: 15px;
+    border: 2px solid rgba(255,255,255,0.35);
+    border-top-color: #fff; border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* Responsive: stack on small screens */
+  @media (max-width: 700px) {
+    #auth-page { padding: 24px 16px; }
+    .main-content { padding: 20px 16px; }
+    .sidebar { width: 220px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SECURITY TOAST ── -->
+<div id="security-toast">
+  <span class="toast-icon"><i class="fas fa-shield-halved"></i></span>
+  <div class="toast-body">
+    <div class="toast-title" id="toast-title">Security Alert</div>
+    <div class="toast-msg" id="toast-msg"></div>
+  </div>
+  <button class="toast-close" onclick="closeToast()"><i class="fas fa-xmark"></i></button>
+</div>
+
+<!-- ══════════════════════════════ -->
+<!--         AUTH PAGE             -->
+<!-- ══════════════════════════════ -->
+<div id="auth-page" class="page active">
+  <div class="auth-container">
+    <div class="auth-logo">
+      <div class="logo-icon">🔒</div>
+      <h1>SecureVault</h1>
+      <p>Your notes, protected from end to end. Built with security as the foundation.</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="tab-switcher">
+        <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-btn" onclick="switchTab('register')">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label class="form-label">Username or Email</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-user"></i>
+            <input class="form-input" id="login-user" type="text" placeholder="Enter username or email" required autocomplete="username"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-lock"></i>
+            <input class="form-input" id="login-pass" type="password" placeholder="Enter your password" required autocomplete="current-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('login-pass',this)"><i class="fas fa-eye"></i></button>
+          </div>
+        </div>
+        <button class="submit-btn" type="submit" id="login-btn">
+          <span id="login-btn-text">Sign In Securely</span>
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" style="display:none" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-user"></i>
+            <input class="form-input" id="reg-user" type="text" placeholder="Choose a username" required autocomplete="username"
+              oninput="validateUsername(this)"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-envelope"></i>
+            <input class="form-input" id="reg-email" type="email" placeholder="your@email.com" required autocomplete="email"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-lock"></i>
+            <input class="form-input" id="reg-pass" type="password" placeholder="Create strong password" required
+              oninput="checkPasswordStrength(this.value)" autocomplete="new-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('reg-pass',this)"><i class="fas fa-eye"></i></button>
+          </div>
+          <div class="pwd-strength" id="pwd-strength-wrap" style="display:none">
+            <div class="pwd-strength-bars">
+              <div class="pwd-bar" id="bar1"></div>
+              <div class="pwd-bar" id="bar2"></div>
+              <div class="pwd-bar" id="bar3"></div>
+              <div class="pwd-bar" id="bar4"></div>
+            </div>
+            <span class="pwd-strength-label" id="pwd-label"></span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password</label>
+          <div class="form-input-wrap">
+            <i class="fas fa-lock"></i>
+            <input class="form-input" id="reg-confirm" type="password" placeholder="Repeat your password" required
+              oninput="checkConfirm(this)" autocomplete="new-password"/>
+          </div>
+        </div>
+        <button class="submit-btn" type="submit" id="register-btn">
+          <span id="register-btn-text">Create Secure Account</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ -->
+<!--          APP PAGE             -->
+<!-- ══════════════════════════════ -->
+<div id="app-page" class="page">
+  <div class="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-inner">
+          <div class="sidebar-logo-icon">🔒</div>
+          <span class="sidebar-logo-text">SecureVault</span>
+        </div>
+      </div>
+      <div class="sidebar-user">
+        <div class="user-badge">
+          <div class="user-avatar" id="user-avatar">U</div>
+          <div class="user-info">
+            <div class="user-name" id="sidebar-username">User</div>
+            <div class="user-role">authenticated</div>
+          </div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <span class="nav-section-label">Workspace</span>
+        <button class="nav-item active" onclick="showSection('notes', event)">
+          <i class="fas fa-sticky-note"></i> My Notes
+        </button>
+        <button class="nav-item" onclick="showSection('security', event)">
+          <i class="fas fa-shield-halved"></i> Security Info
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="nav-item btn-danger" onclick="handleLogout()">
+          <i class="fas fa-right-from-bracket"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+
+      <!-- Notes Section -->
+      <section id="section-notes">
+        <div class="page-header">
+          <div>
+            <h2>My Notes</h2>
+            <p>All notes are XSS-sanitized and stored securely</p>
+          </div>
+          <button class="btn btn-primary" onclick="openNoteModal()">
+            <i class="fas fa-plus"></i> New Note
+          </button>
+        </div>
+        <div id="notes-container" class="notes-grid">
+          <div class="empty-state">
+            <i class="fas fa-spinner fa-spin"></i>
+            <h3>Loading notes...</h3>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security Section -->
+      <section id="section-security" style="display:none">
+        <div class="page-header">
+          <div>
+            <h2>Security Features</h2>
+            <p>Active protections in this application</p>
+          </div>
+        </div>
+        <div class="security-grid">
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon green"><i class="fas fa-key"></i></div>
+              <div class="sec-card-title">Password Hashing</div>
+            </div>
+            <div class="sec-card-desc">Passwords are hashed using bcrypt with a cost factor of 12 — never stored in plain text.</div>
+            <span class="sec-badge active">✓ ACTIVE — bcrypt (cost: 12)</span>
+          </div>
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon blue"><i class="fas fa-database"></i></div>
+              <div class="sec-card-title">SQL Injection Prevention</div>
+            </div>
+            <div class="sec-card-desc">All database queries use parameterized statements. No user input is ever directly embedded in SQL.</div>
+            <span class="sec-badge active">✓ ACTIVE — Parameterized Queries</span>
+          </div>
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon teal"><i class="fas fa-code"></i></div>
+              <div class="sec-card-title">XSS Protection</div>
+            </div>
+            <div class="sec-card-desc">All user inputs are sanitized using the xss library. Output is escaped before rendering, and Content-Security-Policy headers are set.</div>
+            <span class="sec-badge active">✓ ACTIVE — xss library + CSP</span>
+          </div>
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon orange"><i class="fas fa-ban"></i></div>
+              <div class="sec-card-title">Brute Force Protection</div>
+            </div>
+            <div class="sec-card-desc">Accounts are locked for 15 minutes after 5 failed login attempts. Express Rate Limiter adds a 2nd layer (10 req/15min).</div>
+            <span class="sec-badge active">✓ ACTIVE — Lockout + Rate Limit</span>
+          </div>
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon green"><i class="fas fa-check-double"></i></div>
+              <div class="sec-card-title">Input Validation</div>
+            </div>
+            <div class="sec-card-desc">Server-side validation via express-validator enforces type, length, and format on all input fields.</div>
+            <span class="sec-badge active">✓ ACTIVE — express-validator</span>
+          </div>
+          <div class="security-card">
+            <div class="sec-card-header">
+              <div class="sec-icon blue"><i class="fas fa-cookie-bite"></i></div>
+              <div class="sec-card-title">Secure Sessions</div>
+            </div>
+            <div class="sec-card-desc">Sessions use httpOnly cookies (prevent JS access), sameSite=strict (CSRF protection), and are regenerated on login.</div>
+            <span class="sec-badge active">✓ ACTIVE — httpOnly + SameSite</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ── Note Modal ── -->
+<div class="modal-overlay" id="note-modal">
+  <div class="modal">
+    <h3 id="modal-title">New Note</h3>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="note-title-input" placeholder="Note title..." style="padding-left:13px"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Content</label>
+      <textarea class="form-input" id="note-content-input" placeholder="Write your note here..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeNoteModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNote()" id="save-note-btn">
+        <i class="fas fa-floppy-disk"></i> Save Note
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+let currentUser = null;
+let notes = [];
+let editingNoteId = null;
+let toastTimer = null;
+
+// ── Security Toast ─────────────────────────────────────────────────
+function showToast(title, msg, type = 'info', duration = 5000) {
+  const toast = document.getElementById('security-toast');
+  const icons = { success:'fa-shield-check', danger:'fa-triangle-exclamation', warning:'fa-lock-open', info:'fa-shield-halved' };
+  toast.className = `show type-${type}`;
+  toast.querySelector('.toast-icon i').className = `fas ${icons[type] || icons.info}`;
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-msg').textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(closeToast, duration);
+}
+function closeToast() {
+  document.getElementById('security-toast').className = '';
+}
+
+// ── Auth Tab Switcher ──────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+}
+
+// ── Password Visibility ────────────────────────────────────────────
+function togglePwd(id, btn) {
+  const inp = document.getElementById(id);
+  const showing = inp.type === 'text';
+  inp.type = showing ? 'password' : 'text';
+  btn.innerHTML = `<i class="fas fa-eye${showing ? '' : '-slash'}"></i>`;
+}
+
+// ── Password Strength Checker ──────────────────────────────────────
+function checkPasswordStrength(pwd) {
+  document.getElementById('pwd-strength-wrap').style.display = pwd ? 'block' : 'none';
+  let score = 0;
+  if (pwd.length >= 8) score++;
+  if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+  if (/\d/.test(pwd)) score++;
+  if (/[@$!%*?&#^()_+\-=]/.test(pwd)) score++;
+  const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+  const classes = ['', 'active-weak', 'active-fair', 'active-good', 'active-strong'];
+  document.getElementById('pwd-label').textContent = labels[score];
+  for (let i = 1; i <= 4; i++) {
+    const bar = document.getElementById('bar' + i);
+    bar.className = 'pwd-bar' + (i <= score ? ' ' + classes[score] : '');
+  }
+  if (score < 3) showToast('Weak Password', 'Use uppercase, lowercase, numbers, and special characters.', 'warning', 4000);
+}
+
+// ── Username Validation ────────────────────────────────────────────
+function validateUsername(inp) {
+  const valid = /^[a-zA-Z0-9_]{3,30}$/.test(inp.value);
+  inp.className = 'form-input ' + (inp.value ? (valid ? 'valid' : 'error') : '');
+}
+
+// ── Confirm Password ───────────────────────────────────────────────
+function checkConfirm(inp) {
+  const match = inp.value === document.getElementById('reg-pass').value;
+  inp.className = 'form-input ' + (inp.value ? (match ? 'valid' : 'error') : '');
+}
+
+// ── Login ──────────────────────────────────────────────────────────
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('login-btn');
+  const txt = document.getElementById('login-btn-text');
+  btn.disabled = true;
+  txt.innerHTML = '<span class="loading"></span> Authenticating...';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('login-user').value,
+        password: document.getElementById('login-pass').value
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      currentUser = data.user;
+      showToast('Login Successful', `Welcome back, ${data.user.username}! Your session is secured with httpOnly cookies.`, 'success');
+      showAppPage();
+    } else {
+      showToast('Login Failed', data.message, 'danger');
+      if (data.message.includes('locked')) {
+        showToast('Account Locked', 'Brute-force protection activated. Account locked for 15 minutes.', 'danger', 8000);
+      } else if (data.message.includes('attempts remaining')) {
+        showToast('Failed Attempt Logged', data.message, 'warning');
+      }
+    }
+  } catch {
+    showToast('Connection Error', 'Could not connect to server. Is it running?', 'danger');
+  } finally {
+    btn.disabled = false;
+    txt.textContent = 'Sign In Securely';
+  }
+}
+
+// ── Register ───────────────────────────────────────────────────────
+async function handleRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('register-btn');
+  const txt = document.getElementById('register-btn-text');
+  btn.disabled = true;
+  txt.innerHTML = '<span class="loading"></span> Creating Account...';
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('reg-user').value,
+        email: document.getElementById('reg-email').value,
+        password: document.getElementById('reg-pass').value,
+        confirmPassword: document.getElementById('reg-confirm').value
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Account Created', 'Your password was hashed with bcrypt (cost 12). Now sign in!', 'success');
+      switchTab('login');
+    } else {
+      showToast('Registration Failed', data.message, 'danger');
+    }
+  } catch {
+    showToast('Connection Error', 'Could not reach server.', 'danger');
+  } finally {
+    btn.disabled = false;
+    txt.textContent = 'Create Secure Account';
+  }
+}
+
+// ── Logout ─────────────────────────────────────────────────────────
+async function handleLogout() {
+  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  currentUser = null; notes = [];
+  showToast('Signed Out', 'Session destroyed. Cookies cleared.', 'info', 3000);
+  setTimeout(() => {
+    document.getElementById('app-page').classList.remove('active');
+    document.getElementById('auth-page').classList.add('active');
+  }, 800);
+}
+
+// ── App Navigation ─────────────────────────────────────────────────
+function showAppPage() {
+  document.getElementById('auth-page').classList.remove('active');
+  document.getElementById('app-page').classList.add('active');
+  const u = currentUser.username;
+  document.getElementById('sidebar-username').textContent = u;
+  document.getElementById('user-avatar').textContent = u[0].toUpperCase();
+  loadNotes();
+}
+
+function showSection(name, e) {
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  if (e) e.currentTarget.classList.add('active');
+  document.getElementById('section-notes').style.display = name === 'notes' ? 'block' : 'none';
+  document.getElementById('section-security').style.display = name === 'security' ? 'block' : 'none';
+  if (name === 'security') showToast('Security Panel', 'These features protect against SQL injection, XSS, brute force, and more.', 'info');
+}
+
+// ── Notes ──────────────────────────────────────────────────────────
+async function loadNotes() {
+  try {
+    const res = await fetch('/api/notes', { credentials: 'include' });
+    const data = await res.json();
+    notes = data.notes || [];
+    renderNotes();
+  } catch {
+    showToast('Load Error', 'Could not load notes.', 'danger');
+  }
+}
+
+function renderNotes() {
+  const container = document.getElementById('notes-container');
+  if (!notes.length) {
+    container.innerHTML = `<div class="empty-state"><i class="fas fa-note-sticky"></i><h3>No notes yet</h3><p>Create your first secure note</p></div>`;
+    return;
+  }
+  container.innerHTML = notes.map(n => `
+    <div class="note-card">
+      <div class="note-title">${escapeHtml(n.title)}</div>
+      <div class="note-content">${escapeHtml(n.content)}</div>
+      <div class="note-meta">
+        <span class="note-date">${new Date(n.created_at).toLocaleDateString()}</span>
+        <div class="note-actions">
+          <button class="note-btn edit" onclick="editNote(${n.id})" title="Edit"><i class="fas fa-pen"></i></button>
+          <button class="note-btn delete" onclick="deleteNote(${n.id})" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function openNoteModal(id = null) {
+  editingNoteId = id;
+  document.getElementById('modal-title').textContent = id ? 'Edit Note' : 'New Note';
+  if (id) {
+    const n = notes.find(x => x.id === id);
+    document.getElementById('note-title-input').value = n.title;
+    document.getElementById('note-content-input').value = n.content;
+  } else {
+    document.getElementById('note-title-input').value = '';
+    document.getElementById('note-content-input').value = '';
+  }
+  document.getElementById('note-modal').classList.add('show');
+}
+
+function closeNoteModal() {
+  document.getElementById('note-modal').classList.remove('show');
+  editingNoteId = null;
+}
+
+async function saveNote() {
+  const title = document.getElementById('note-title-input').value.trim();
+  const content = document.getElementById('note-content-input').value.trim();
+  if (!title || !content) { showToast('Validation Error', 'Title and content are required.', 'warning'); return; }
+  const url = editingNoteId ? `/api/notes/${editingNoteId}` : '/api/notes';
+  const method = editingNoteId ? 'PUT' : 'POST';
+  try {
+    const res = await fetch(url, {
+      method, credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, content })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Note Saved', 'Input was XSS-sanitized server-side before storing.', 'success');
+      closeNoteModal();
+      loadNotes();
+    } else {
+      showToast('Save Failed', data.message, 'danger');
+    }
+  } catch { showToast('Error', 'Could not save note.', 'danger'); }
+}
+
+async function editNote(id) { openNoteModal(id); }
+
+async function deleteNote(id) {
+  if (!confirm('Delete this note?')) return;
+  try {
+    const res = await fetch(`/api/notes/${id}`, { method: 'DELETE', credentials: 'include' });
+    const data = await res.json();
+    if (data.success) { loadNotes(); showToast('Deleted', 'Note removed securely.', 'info', 3000); }
+  } catch { showToast('Error', 'Could not delete note.', 'danger'); }
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+(async () => {
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'include' });
+    const data = await res.json();
+    if (data.success) { currentUser = data.user; showAppPage(); }
+  } catch {}
+})();
+</script>
+</body>
+</html>
