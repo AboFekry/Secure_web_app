@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SecureFlask{% endblock %}
+
+{% block content %}
+<div style="width:100%;max-width:800px;animation:fadeUp .4s ease both;">
+
+  <!-- Welcome card -->
+  <div class="card" style="max-width:800px;margin-bottom:1.5rem;">
+    <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+      <div style="
+        width:56px;height:56px;border-radius:50%;
+        background:linear-gradient(135deg,#6366f1,#818cf8);
+        display:flex;align-items:center;justify-content:center;
+        font-size:1.5rem;font-weight:700;color:#fff;flex-shrink:0;">
+        <!--
+          SECURITY: user.username is auto-escaped by Jinja2.
+          An attacker cannot inject HTML through the username field.
+          E.g., username = "<b>evil</b>" → displays as literal text.
+        -->
+        {{ user.username[0] | upper }}
+      </div>
+      <div>
+        <h1 style="font-size:1.375rem;font-weight:700;margin-bottom:.2rem;">
+          Welcome, {{ user.username }}!
+        </h1>
+        <p style="color:var(--text-muted);font-size:.875rem;">
+          Member since {{ user.created[:10] }}
+        </p>
+      </div>
+    </div>
+
+    <div style="
+      background:rgba(99,102,241,.08);
+      border:1px solid rgba(99,102,241,.25);
+      border-radius:8px;padding:1rem 1.25rem;margin-bottom:1.5rem;">
+      <p style="font-size:.875rem;color:#a5b4fc;">
+        🔐 <strong>You are viewing a protected page.</strong>
+        Flask checks <code>session["user_id"]</code> on the server before rendering this content.
+        Even if you forge a cookie, the server validates the session server-side.
+      </p>
+    </div>
+
+    <a href="{{ url_for('logout') }}" class="btn btn-danger" style="width:auto;padding:.6rem 1.25rem;">
+      Sign Out
+    </a>
+  </div>
+
+  <!-- Security info cards -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;">
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">🔑</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">Password Hashing</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        Your password is stored as a bcrypt hash (cost=12). Even if the database
+        is stolen, reversing the hash is computationally infeasible.
+      </p>
+    </div>
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">💉</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">SQL Injection Prevention</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        All database queries use parameterised statements (<code>?</code> placeholders).
+        User input is never interpolated into raw SQL strings.
+      </p>
+    </div>
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">🛡️</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">XSS Protection</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        Jinja2 auto-escapes all template variables. A payload like
+        <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> is rendered as plain text.
+      </p>
+    </div>
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">🚦</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">Rate Limiting</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        After 5 failed login attempts within 5 minutes, the IP is locked out
+        for 5 minutes, neutralising credential-stuffing attacks.
+      </p>
+    </div>
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">✅</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">Input Validation</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        Server-side regex enforces username format (alphanumeric + underscore,
+        3–32 chars) and password complexity (min 8 chars, letter + digit).
+      </p>
+    </div>
+
+    <div class="card" style="max-width:none;padding:1.25rem 1.5rem;">
+      <div style="font-size:1.5rem;margin-bottom:.75rem;">🍪</div>
+      <h2 style="font-size:1rem;font-weight:600;margin-bottom:.4rem;">Secure Sessions</h2>
+      <p style="font-size:.8125rem;color:var(--text-muted);line-height:1.6;">
+        Session cookies are <code>HttpOnly</code> and <code>SameSite=Lax</code>.
+        Sessions are regenerated on login to prevent session-fixation attacks.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<style>
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+{% endblock %}

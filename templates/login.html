@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Login — SecureFlask{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h1 class="card-title">Welcome back</h1>
+  <p class="card-subtitle">Sign in to your account to continue.</p>
+
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <ul class="flash-list">
+        {% for category, message in messages %}
+          <!--
+            SECURITY: Jinja2 auto-escapes {{ message }} by default.
+            Even if an attacker puts <script>...</script> in the username,
+            it will be rendered as plain text, not executed.
+          -->
+          <li class="flash {{ category }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+
+  <form id="login-form" method="POST" action="{{ url_for('login') }}" autocomplete="on" novalidate>
+    <div class="form-group">
+      <label for="username">Username</label>
+      <!--
+        SECURITY: We do NOT pre-fill the username on failed login intentionally
+        to avoid reflecting attacker-controlled input back into the DOM.
+        Jinja2 would escape it, but defence-in-depth recommends minimal reflection.
+      -->
+      <input
+        id="username"
+        type="text"
+        name="username"
+        placeholder="your_username"
+        autocomplete="username"
+        maxlength="32"
+        required
+      />
+    </div>
+
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        placeholder="••••••••"
+        autocomplete="current-password"
+        maxlength="128"
+        required
+      />
+    </div>
+
+    <button id="login-btn" class="btn btn-primary" type="submit">
+      Sign In
+    </button>
+  </form>
+
+  <hr class="divider" />
+  <div class="form-footer">
+    Don't have an account? <a href="{{ url_for('register') }}">Create one</a>
+  </div>
+</div>
+
+<script>
+  // Client-side UX only — server validation is the security layer.
+  document.getElementById("login-form").addEventListener("submit", function(e) {
+    const u = document.getElementById("username").value.trim();
+    const p = document.getElementById("password").value;
+    if (!u || !p) {
+      e.preventDefault();
+      alert("Please fill in both fields.");
+    }
+  });
+</script>
+{% endblock %}

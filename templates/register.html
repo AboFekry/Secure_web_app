@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Register — SecureFlask{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h1 class="card-title">Create account</h1>
+  <p class="card-subtitle">Join SecureFlask. All passwords are bcrypt-hashed.</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <ul class="flash-list">
+        {% for category, message in messages %}
+          <!-- SECURITY: Jinja2 auto-escapes {{ message }} — XSS safe -->
+          <li class="flash {{ category }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+
+  <form id="register-form" method="POST" action="{{ url_for('register') }}" novalidate>
+    <div class="form-group">
+      <label for="username">Username</label>
+      <!--
+        SECURITY: The value here is passed through Jinja2's auto-escaping
+        (| e filter is redundant but explicit for documentation purposes).
+        Even if username = <img src=x onerror=alert(1)>, it renders as text.
+      -->
+      <input
+        id="username"
+        type="text"
+        name="username"
+        value="{{ username | e if username else '' }}"
+        placeholder="3–32 chars, letters/numbers/underscores"
+        autocomplete="username"
+        minlength="3"
+        maxlength="32"
+        pattern="[A-Za-z0-9_]+"
+        required
+      />
+    </div>
+
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        placeholder="Min 8 chars, at least 1 letter &amp; 1 digit"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="128"
+        required
+      />
+      <!-- Visual strength indicator (cosmetic only — server enforces rules) -->
+      <div class="strength-bar">
+        <div class="strength-fill" id="strength-fill"></div>
+      </div>
+      <small id="strength-label" style="font-size:.75rem;color:var(--text-muted);display:block;margin-top:.25rem;"></small>
+    </div>
+
+    <div class="form-group">
+      <label for="confirm">Confirm Password</label>
+      <input
+        id="confirm"
+        type="password"
+        name="confirm"
+        placeholder="Repeat your password"
+        autocomplete="new-password"
+        maxlength="128"
+        required
+      />
+    </div>
+
+    <button id="register-btn" class="btn btn-primary" type="submit">Create Account</button>
+  </form>
+
+  <hr class="divider" />
+  <div class="form-footer">
+    Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+  </div>
+</div>
+
+<script>
+  // ── Password strength meter (client-side UX only) ──────────────────────
+  const passwordInput = document.getElementById("password");
+  const fill          = document.getElementById("strength-fill");
+  const label         = document.getElementById("strength-label");
+
+  const levels = [
+    { color: "#ef4444", text: "Very weak",  min: 0  },
+    { color: "#f59e0b", text: "Weak",        min: 25 },
+    { color: "#eab308", text: "Fair",        min: 50 },
+    { color: "#22c55e", text: "Strong",      min: 75 },
+    { color: "#6366f1", text: "Very strong", min: 90 },
+  ];
+
+  function scorePassword(p) {
+    let score = 0;
+    if (p.length >= 8)  score += 20;
+    if (p.length >= 12) score += 15;
+    if (p.length >= 16) score += 10;
+    if (/[a-z]/.test(p)) score += 10;
+    if (/[A-Z]/.test(p)) score += 15;
+    if (/[0-9]/.test(p)) score += 15;
+    if (/[^A-Za-z0-9]/.test(p)) score += 15;
+    return Math.min(score, 100);
+  }
+
+  passwordInput.addEventListener("input", function() {
+    const score = scorePassword(this.value);
+    const lvl = levels.slice().reverse().find(l => score >= l.min);
+    fill.style.width   = score + "%";
+    fill.style.background = lvl.color;
+    label.textContent  = this.value ? lvl.text : "";
+  });
+
+  // ── Confirm match check ─────────────────────────────────────────────────
+  document.getElementById("register-form").addEventListener("submit", function(e) {
+    const p = document.getElementById("password").value;
+    const c = document.getElementById("confirm").value;
+    if (p !== c) {
+      e.preventDefault();
+      alert("Passwords do not match.");
+    }
+  });
+</script>
+{% endblock %}
